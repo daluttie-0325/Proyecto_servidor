@@ -1,0 +1,80 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{titlesec}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1em}
+\renewcommand{\arraystretch}{1.1}
+
+\begin{document}
+
+\section{Título}
+\noindent\textbf{Simulación de la carga de un servidor web: proceso de difusión y Monte Carlo.}\\
+Autores: \textbf{[Nombre Apellido 1]} y \textbf{[Nombre Apellido 2]}.\\
+Video: \url{https://youtu.be/XXXXXXXXXXX}\\
+Código: \url{https://github.com/USUARIO/REPOSITORIO}
+
+\section{Modelo}
+\textbf{Tráfico.} La tasa de peticiones del portal durante los primeros 10 minutos de matrículas es $\lambda(t)=m(t)\,e^{X(t)}$, con curva base $m(t)=8+17\exp\!\big[-((t-180)/120)^2\big]$ peticiones/s en $0\le t\le 600$ s, que alcanza su pico de 25 peticiones/s en $t=180$ s. El ruido $X$ es un proceso de Ornstein--Uhlenbeck,
+\begin{equation}
+dX_t=-\theta X_t\,dt+\sigma\,dB_t,\qquad X_0\sim\mathcal N\!\Big(0,\tfrac{\sigma^2}{2\theta}\Big),
+\end{equation}
+con $\theta=1/60\ \mathrm{s^{-1}}$ y $\sigma=0{,}04$. La condición inicial es la distribución estacionaria, de modo que $X(t)\sim\mathcal N(0,\sigma^2/2\theta)$ para todo $t$, con varianza $0{,}048$ (desviación $0{,}219$). La exponencial garantiza $\lambda>0$ y hace que el ruido sea multiplicativo: $X=0{,}2$ equivale a cerca de 22\,\% más tráfico que la curva base. El parámetro $\theta$ fija la memoria del ruido (tiempo característico $1/\theta=60$ s) y $\sigma$ su intensidad.
+
+\textbf{Discretización.} El proceso se simuló con el método de Euler--Maruyama \cite{higham}, con paso $\Delta t=0{,}1$ s (6000 pasos por trayectoria):
+\begin{equation}
+X_{k+1}=(1-\theta\Delta t)\,X_k+\sigma\sqrt{\Delta t}\,Z_k,\qquad Z_k\sim\mathcal N(0,1)\ \text{independientes}.
+\end{equation}
+Como $\theta\Delta t\approx1{,}7\times10^{-3}\ll1$, la varianza estacionaria del esquema discreto es $0{,}04803$, prácticamente igual a la teórica. El código está vectorizado sobre las trayectorias y usa una semilla fija (2026) con un único generador, por lo que los resultados son reproducibles.
+
+\textbf{Monte Carlo.} Con $c$ réplicas, cada una procesa 10 peticiones/s y se satura por encima del 80\,\%, de modo que el sistema está saturado en los instantes con $\lambda(t)>8c$. Para cada $c\in\{2,\dots,7\}$ se simularon $N=1000$ trayectorias y en cada una se registró: (i) si hubo saturación en algún instante, (ii) el tiempo total en saturación y (iii) las peticiones sobre el umbral, $\int_0^{600}(\lambda-8c)^+dt$, calculada con la regla del trapecio. Para (ii) y (iii) se usó el intervalo normal al 95\,\%, $\bar x\pm1{,}96\,s/\sqrt N$. Para la probabilidad de saturación $\hat p$ se usó el intervalo de Wilson \cite{wilson} con $z=1{,}96$,
+\begin{equation}
+\frac{\hat p+\frac{z^2}{2N}\pm z\sqrt{\frac{\hat p(1-\hat p)}{N}+\frac{z^2}{4N^2}}}{1+\frac{z^2}{N}},
+\end{equation}
+porque, a diferencia del normal, no produce extremos fuera de $[0,1]$ ni amplitud nula cuando $\hat p\approx0$, que es justo el régimen relevante para decidir. La decisión se toma con su extremo superior. La elección $N=1000$ se justifica en la validación: la semiamplitud del intervalo con $\hat p\approx0{,}02$ es cercana a $0{,}01$, muy por debajo de la distancia al umbral de 0,05.
+
+\section{Resultados}
+\textbf{Verificaciones de la Parte 1.} Con $N=1000$ trayectorias, la varianza muestral de $X$ fue $0{,}0510$ en $t=300$ s y $0{,}0459$ en $t=600$ s, con errores relativos de $6{,}4\,\%$ y $4{,}3\,\%$ respecto al valor teórico $0{,}048$. Ambos son del orden de $\sqrt{2/N}=4{,}5\,\%$, el error esperado de una varianza muestral, lo que valida la implementación. La Figura~\ref{fig:tray} muestra cinco trayectorias de $\lambda(t)$ alrededor de $m(t)$: el ruido multiplicativo las separa de la curva base sobre todo cerca del pico, donde una desviación de $X$ equivale a varias peticiones por segundo.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.64\linewidth]{fig_trayectorias.pdf}
+\caption{Cinco trayectorias de $\lambda(t)$ (peticiones/s) y curva base $m(t)$ (línea discontinua).}\label{fig:tray}
+\end{figure}
+
+\textbf{Validación de Monte Carlo.} Antes de usar el método para decidir, se estimó $P(X(600)>0{,}2)$, cuyo valor exacto es $p=1-\Phi(0{,}2/\sqrt{0{,}048})=0{,}1807$, con $10^5$ simulaciones de $X(600)$ y los primeros $N=10,10^2,\dots,10^5$ valores. El valor exacto $p$ quedó dentro del intervalo de Wilson en los cinco casos (con $N=10^5$, $\hat p=0{,}1812$ e intervalo $[0{,}1788;\,0{,}1836]$). Como muestra la Figura~\ref{fig:log}, la semiamplitud decrece con pendiente log-log $-0{,}48$, cercana al valor teórico $-1/2$. El error absoluto es una sola realización aleatoria: fluctúa alrededor de la recta de referencia y puede ser muy pequeño por azar (como con $N=100$), por lo que su pendiente ajustada ($-0{,}35$) no contradice la tasa $1/\sqrt N$, que describe su tamaño típico.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\linewidth]{fig_loglog.pdf}
+\caption{Error absoluto y semiamplitud del intervalo de Wilson frente a $N$ (escala log-log), con recta de referencia proporcional a $1/\sqrt N$.}\label{fig:log}
+\end{figure}
+
+\textbf{Saturación del servidor.} La Tabla~\ref{tab:sat} resume las métricas para cada $c$. La probabilidad de saturación baja de forma abrupta: casi segura con $c=2$ y $3$, cercana a la mitad con $c=4$ y sólo del 2\,\% con $c=6$. Con $c=5$ la saturación ocurre en 12,5\,\% de las trayectorias, aunque dura en promedio sólo $1{,}4$ s, por lo que el criterio relevante es la probabilidad y no la duración. Para $c=7$ el intervalo normal daría un extremo inferior ligeramente negativo, un artefacto de tener muy pocos eventos; como las dos cantidades son no negativas, se recortó a 0.
+
+\begin{table}[h]
+\centering
+\caption{Métricas de saturación con $N=1000$ trayectorias; entre corchetes, el intervalo al 95\,\%. El tiempo se mide en segundos y el exceso en peticiones.}\label{tab:sat}
+\small
+\input{tabla_saturacion.tex}
+\end{table}
+
+\section{Conclusiones}
+El menor número de réplicas con límite superior de Wilson inferior a 0,05 es \textbf{$c=6$}: $\hat p=0{,}021$ con límite superior $0{,}032$. Con $c=5$ el límite superior es $0{,}147$, muy por encima del 5\,\%. Un análisis determinista que sólo considere el pico $m(180)=25$ pediría $8c>25$, es decir, $c=4$; sin embargo, con ruido ese diseño se satura en el $47{,}7\,\%$ de las trayectorias (intervalo $[44{,}6;\,50{,}8]\,\%$), y también resulta insuficiente un diseño con $c=5$.
+
+El análisis determinista no basta por dos razones. Primero, $e^{X}$ multiplica el pico: una fluctuación de apenas $X=+0{,}25$ (alrededor de 1,1 desviaciones estándar) eleva $\lambda$ de 25 a más de 32 peticiones/s. Segundo, la pregunta es sobre saturación \emph{en algún instante} de la ventana, no en un instante fijo: para $c=4$, la probabilidad marginal de superar el umbral en $t=180$ s es sólo $0{,}130$, mientras que la de hacerlo en algún instante de los 600 s es $0{,}477$, porque el ruido, con memoria de 60 s, ofrece muchas oportunidades de superar el umbral. Ambos efectos dependen de las colas de la distribución, que la curva $m(t)$ por sí sola no captura.
+
+\begin{thebibliography}{9}\small
+\bibitem{higham} D.~J.~Higham, An algorithmic introduction to numerical simulation of stochastic differential equations, \emph{SIAM Review} \textbf{43}(3), 525--546, 2001.
+\bibitem{wilson} E.~B.~Wilson, Probable inference, the law of succession, and statistical inference, \emph{J. Amer. Statist. Assoc.} \textbf{22}(158), 209--212, 1927.
+\end{thebibliography}
+
+\end{document}
