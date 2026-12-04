@@ -7,7 +7,7 @@
 
 Semilla fija (2026): los números son reproducibles. Requiere NumPy >= 2.0 (usa np.trapezoid).
 
-## Archivos que genera el código (ya incluidos, de la corrida con semilla 2026)
+## Archivos que genera el código 
 - fig_trayectorias.pdf, fig_loglog.pdf: figuras del reporte
 - tabla_saturacion.tex: tabla del reporte
 - resultados.json: todos los números
